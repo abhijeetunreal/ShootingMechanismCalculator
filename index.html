@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shooting Mechanism Calculator</title>
+    
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+        
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #fafafa;
+            color: rgba(0, 0, 0, 0.87);
+        }
+        
+        .mat-card {
+            background: white;
+            border-radius: 4px;
+            box-shadow: 0px 2px 1px -1px rgba(0, 0, 0, 0.2), 0px 1px 1px 0px rgba(0, 0, 0, 0.14), 0px 1px 3px 0px rgba(0, 0, 0, 0.12);
+            transition: box-shadow 280ms cubic-bezier(0.4, 0, 0.2, 1);
+            overflow: hidden;
+        }
+
+        .primary-bg { background-color: #005ead; }
+        .primary-text { color: #005ead; }
+        .accent-bg { background-color: #ff9800; }
+        .accent-text { color: #ff9800; }
+
+        .input-group label {
+            font-size: 0.75rem;
+            color: rgba(0,0,0,0.6);
+            margin-bottom: 0.25rem;
+            display: block;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid rgba(0,0,0,0.23);
+            border-radius: 4px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .input-field:focus {
+            border-color: #005ead;
+            border-width: 2px;
+            padding: calc(0.5rem - 1px);
+        }
+
+        .section-header {
+            background-color: #eee;
+            padding: 0.5rem 1rem;
+            font-weight: 500;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        /* Expansion Panel Animation */
+        details > summary {
+            list-style: none;
+            cursor: pointer;
+        }
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+        details[open] > summary ~ * {
+            animation: sweep .3s ease-in-out;
+        }
+        @keyframes sweep {
+            0%    {opacity: 0; transform: translateY(-10px)}
+            100%  {opacity: 1; transform: translateY(0)}
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef } = React;
+
+        // --- Inline Icons ---
+        const IconWrapper = ({ children, size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {children}
+            </svg>
+        );
+
+        const Info = (props) => (
+            <IconWrapper {...props}>
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M12 16v-4"></path>
+                <path d="M12 8h.01"></path>
+            </IconWrapper>
+        );
+
+        const Plus = (props) => (
+            <IconWrapper {...props}>
+                <path d="M5 12h14"></path>
+                <path d="M12 5v14"></path>
+            </IconWrapper>
+        );
+
+        const Trash2 = (props) => (
+            <IconWrapper {...props}>
+                <path d="M3 6h18"></path>
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                <line x1="10" x2="10" y1="11" y2="17"></line>
+                <line x1="14" x2="14" y1="11" y2="17"></line>
+            </IconWrapper>
+        );
+
+        const ChevronDown = (props) => (
+            <IconWrapper {...props}>
+                <path d="m6 9 6 6 6-6"></path>
+            </IconWrapper>
+        );
+
+        const Upload = (props) => (
+            <IconWrapper {...props}>
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" x2="12" y1="3" y2="15"></line>
+            </IconWrapper>
+        );
+
+        const Download = (props) => (
+            <IconWrapper {...props}>
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" x2="12" y1="15" y2="3"></line>
+            </IconWrapper>
+        );
+
+        // --- Constants & Data ---
+        const MOTORS = [
+            { id: 'falcon500', name: 'Falcon 500', voltage: 12, freeSpeed: 6380, stallTorque: 4.69, stallCurrent: 257, freeCurrent: 1.5 },
+            { id: 'krakenx60', name: 'Kraken X60', voltage: 12, freeSpeed: 6000, stallTorque: 7.09, stallCurrent: 366, freeCurrent: 2.0 },
+            { id: 'neo', name: 'NEO', voltage: 12, freeSpeed: 5676, stallTorque: 2.6, stallCurrent: 105, freeCurrent: 1.8 },
+            { id: 'neovortex', name: 'NEO Vortex', voltage: 12, freeSpeed: 6784, stallTorque: 3.6, stallCurrent: 211, freeCurrent: 3.6 },
+            { id: 'cim', name: 'CIM', voltage: 12, freeSpeed: 5330, stallTorque: 2.41, stallCurrent: 131, freeCurrent: 2.7 },
+            { id: 'minicim', name: 'Mini CIM', voltage: 12, freeSpeed: 5840, stallTorque: 1.41, stallCurrent: 89, freeCurrent: 3.0 },
+            { id: '775pro', name: '775pro', voltage: 12, freeSpeed: 18730, stallTorque: 0.71, stallCurrent: 134, freeCurrent: 0.7 },
+            { id: 'bag', name: 'BAG', voltage: 12, freeSpeed: 13180, stallTorque: 0.43, stallCurrent: 53, freeCurrent: 1.8 },
+        ].sort((a,b) => a.name.localeCompare(b.name));
+
+        // Core Physics Function (Pure)
+        const calculateShootingPhysics = (inputs, motorData) => {
+            const {
+                stages, numMotors, gearboxEfficiency, shotEfficiency, shooterStyle,
+                wheelMass, wheelDiameter, projectileMass, projectileDiameter,
+                wheelTargetSpeed, wheelSpeedVariation, flywheelMass, flywheelMassDiameter,
+                flywheelRatio, customMOI, customMOIRatio
+            } = inputs;
+
+            let totalOutput = 1;
+            let totalInput = 1;
+            
+            stages.forEach(s => {
+                totalOutput *= (parseFloat(s.outputGear) || 1);
+                totalInput *= (parseFloat(s.inputGear) || 1);
+            });
+
+            const gearRatio = totalOutput / totalInput;
+            
+            const freeSpeed = motorData.freeSpeed;
+            const stallTorque = motorData.stallTorque;
+            const stallCurrent = motorData.stallCurrent;
+            const currentFreeCurrent = motorData.freeCurrent;
+
+            const maxRotationalSpeed = freeSpeed / gearRatio;
+            const rotationalSpeed = Math.min(maxRotationalSpeed, wheelTargetSpeed);
+            const speedOverhead = (1 - rotationalSpeed / maxRotationalSpeed) * 100;
+            
+            // Surface speed in ft/s
+            const surfaceSpeed = (rotationalSpeed * (Math.PI / 30) * (wheelDiameter / 2)) / 12;
+            
+            const maxRotationalSpeedRadPerSec = maxRotationalSpeed * (Math.PI / 30);
+            
+            // MOI Calculations (lb-in^2)
+            const styleMultiplier = parseInt(shooterStyle) === 2 ? 2 : 1;
+            
+            const wheelMOI = styleMultiplier * 0.5 * wheelMass * Math.pow(wheelDiameter / 2, 2);
+            const fwMOI = styleMultiplier * 0.5 * flywheelMass * Math.pow(flywheelMassDiameter / 2, 2) * Math.pow(flywheelRatio, 2);
+            const customMOIEff = styleMultiplier * customMOI * Math.pow(customMOIRatio, 2);
+            
+            const totalMOI = wheelMOI + fwMOI + customMOIEff;
+            
+            // Speed Transfer
+            const term1 = 2;
+            const term2 = (projectileMass * Math.pow(wheelDiameter/2, 2)) / totalMOI;
+            const term3 = (0.4 * projectileMass * Math.pow(projectileDiameter/2, 2) / totalMOI) * Math.pow(wheelDiameter/projectileDiameter, 2);
+            const speedTransfer = totalMOI > 0 ? (styleMultiplier * 1 / (term1 + term2 + term3)) : 0;
+            
+            const projectileSpeed = surfaceSpeed * speedTransfer;
+            const totalMOI_SI = totalMOI * 0.00029264; 
+            
+            const torqueTotal = (gearboxEfficiency / 100) * numMotors * stallTorque * gearRatio; 
+            
+            const spinUpTime = torqueTotal > 0 ? 
+                -totalMOI_SI * maxRotationalSpeedRadPerSec * Math.log(Math.max(0.0001, (maxRotationalSpeed - rotationalSpeed)) / maxRotationalSpeed) / ((gearboxEfficiency/100) * numMotors * stallTorque * gearRatio)
+                : 0;
+                
+            // Energy
+            const rotSpeedRadS = rotationalSpeed * (Math.PI / 30);
+            const flywheelEnergy = 0.5 * totalMOI * Math.pow(rotSpeedRadS, 2) * 0.00029264; 
+            
+            const ballRotationalEnergyTerm = 0.5 * (0.4) * projectileMass * Math.pow(projectileDiameter/24, 2) * Math.pow(projectileSpeed / (projectileDiameter/24), 2);
+            const projectileEnergy = (0.5 * projectileMass * Math.pow(projectileSpeed, 2) + ballRotationalEnergyTerm) * 0.04214;
+
+            const energyLostPerShot = flywheelEnergy > 0 ? (projectileEnergy / flywheelEnergy / (shotEfficiency/100)) * 100 : 0;
+            
+            const speedAfterShot = totalMOI > 0 ? 
+                Math.sqrt(Math.max(0, flywheelEnergy * (1 - energyLostPerShot/100) * 2 / totalMOI / 0.00029264)) / (Math.PI/30)
+                : 0;
+                
+            // Recovery Time
+            const recoveryTime = torqueTotal > 0 ? 
+                -1000 * totalMOI_SI * maxRotationalSpeedRadPerSec * Math.log(Math.max(0.0001, (maxRotationalSpeed - Math.max(rotationalSpeed * (1 - wheelSpeedVariation/100), speedAfterShot))) / (maxRotationalSpeed - speedAfterShot)) / ((gearboxEfficiency/100) * numMotors * stallTorque * gearRatio)
+                : 0;
+
+            const shotRate = recoveryTime > 0 ? 1 / (recoveryTime / 1000) : 0;
+            const peakCurrentPerMotor = (1 - speedAfterShot/maxRotationalSpeed) * (stallCurrent - currentFreeCurrent) + currentFreeCurrent;
+
+            return {
+                gearRatio,
+                projectileSpeed,
+                shotRate,
+                peakCurrentPerMotor,
+                rotationalSpeed,
+                maxRotationalSpeed,
+                speedOverhead,
+                surfaceSpeed,
+                speedTransfer,
+                speedAfterShot,
+                spinUpTime,
+                recoveryTime,
+                flywheelEnergy,
+                projectileEnergy,
+                energyLostPerShot,
+                wheelMOI,
+                fwMOI,
+                customMOIEff,
+                totalMOI
+            };
+        };
+
+        const App = () => {
+            // --- Form State ---
+            const [motorId, setMotorId] = useState('neo');
+            const [voltage, setVoltage] = useState(12);
+            const [inputs, setInputs] = useState({
+                numMotors: 1,
+                gearboxEfficiency: 95,
+                shotEfficiency: 80,
+                shooterStyle: '1',
+                wheelMass: 0.5,
+                wheelDiameter: 4,
+                projectileMass: 0.6,
+                projectileDiameter: 9.5,
+                wheelTargetSpeed: 5000,
+                wheelSpeedVariation: 1,
+                flywheelMass: 0,
+                flywheelMassDiameter: 0,
+                flywheelRatio: 1,
+                customMOI: 0,
+                customMOIRatio: 1,
+                stages: [{ outputGear: 1, inputGear: 1 }]
+            });
+            
+            // --- CSV State ---
+            const [csvData, setCsvData] = useState(null);
+            const [csvResults, setCsvResults] = useState(null);
+            const fileInputRef = useRef(null);
+
+            // --- Main Calculation ---
+            const currentMotor = MOTORS.find(m => m.id === motorId) || MOTORS[0];
+            const results = useMemo(() => calculateShootingPhysics(inputs, currentMotor), [inputs, currentMotor]);
+
+            // --- Handlers ---
+            const handleInputChange = (field, value) => {
+                setInputs(prev => ({ ...prev, [field]: value }));
+            };
+
+            const updateStage = (index, field, value) => {
+                const newStages = [...inputs.stages];
+                newStages[index][field] = value;
+                setInputs(prev => ({ ...prev, stages: newStages }));
+            };
+
+            const addStage = () => setInputs(prev => ({ ...prev, stages: [...prev.stages, { outputGear: 1, inputGear: 1 }] }));
+            
+            const removeStage = (index) => {
+                if(inputs.stages.length > 1) {
+                    setInputs(prev => ({ ...prev, stages: prev.stages.filter((_, i) => i !== index) }));
+                }
+            };
+
+            // --- CSV Logic ---
+            const handleFileUpload = (event) => {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const text = e.target.result;
+                    processCSV(text);
+                };
+                reader.readAsText(file);
+            };
+
+            const processCSV = (csvText) => {
+                const lines = csvText.split('\n').filter(line => line.trim() !== '');
+                if (lines.length < 2) {
+                    alert("Invalid CSV format. Must contain header and at least one data row.");
+                    return;
+                }
+
+                const headers = lines[0].split(',').map(h => h.trim());
+                const dataRow = lines[1].split(',').map(d => d.trim());
+
+                // Map CSV fields to inputs
+                const newInputs = { ...inputs };
+                
+                headers.forEach((header, index) => {
+                    const value = dataRow[index];
+                    if (!value) return;
+                    
+                    if (header === 'stages') {
+                        // Expected format: "output:input|output:input" ex: "2:1|3:1"
+                        const stagePairs = value.split('|');
+                        const parsedStages = stagePairs.map(pair => {
+                            const [outG, inG] = pair.split(':');
+                            return { outputGear: parseFloat(outG) || 1, inputGear: parseFloat(inG) || 1 };
+                        });
+                        if(parsedStages.length > 0) newInputs.stages = parsedStages;
+                    } else if (inputs.hasOwnProperty(header)) {
+                        // Handle numeric fields
+                        if (header !== 'shooterStyle') {
+                            newInputs[header] = parseFloat(value) || 0;
+                        } else {
+                            newInputs[header] = value;
+                        }
+                    }
+                });
+
+                // Calculate for ALL motors
+                const batchResults = MOTORS.map(motor => {
+                    const res = calculateShootingPhysics(newInputs, motor);
+                    return { motorName: motor.name, ...res };
+                });
+
+                setCsvResults(batchResults);
+                // Optionally update the main form with the CSV data too, for visibility
+                setInputs(newInputs);
+            };
+
+            const downloadTemplate = () => {
+                const headers = Object.keys(inputs).join(',');
+                const exampleData = Object.keys(inputs).map(k => {
+                    if(k === 'stages') return '1:1|1:1'; // Example format
+                    return inputs[k];
+                }).join(',');
+                
+                const csvContent = "data:text/csv;charset=utf-8," + headers + "\n" + exampleData;
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", "calculator_template.csv");
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+
+            const downloadResults = () => {
+                if (!csvResults || csvResults.length === 0) return;
+
+                const headers = [
+                    'Motor', 
+                    'Gear Ratio', 
+                    'Projectile Speed (ft/s)', 
+                    'Max Shot Rate (Hz)', 
+                    'Peak Current (A)',
+                    'Rotational Speed (RPM)',
+                    'Max Rotational Speed (RPM)',
+                    'Speed Overhead (%)',
+                    'Surface Speed (ft/s)',
+                    'Speed Transfer (%)',
+                    'Speed After Shot (RPM)',
+                    'Spin Up Time (s)',
+                    'Recovery Time (ms)',
+                    'System Energy (J)',
+                    'Projectile Energy (J)',
+                    'Energy Lost (%)',
+                    'Wheel MOI (lb-in²)',
+                    'Flywheel MOI (lb-in²)',
+                    'Custom MOI (lb-in²)',
+                    'Total MOI (lb-in²)'
+                ];
+
+                const rows = csvResults.map(r => [
+                    r.motorName,
+                    `${r.gearRatio.toFixed(2)}:1`,
+                    r.projectileSpeed.toFixed(2),
+                    r.shotRate.toFixed(2),
+                    r.peakCurrentPerMotor.toFixed(1),
+                    r.rotationalSpeed.toFixed(0),
+                    r.maxRotationalSpeed.toFixed(0),
+                    r.speedOverhead.toFixed(1),
+                    r.surfaceSpeed.toFixed(1),
+                    (r.speedTransfer * 100).toFixed(1),
+                    r.speedAfterShot.toFixed(0),
+                    r.spinUpTime.toFixed(3),
+                    r.recoveryTime.toFixed(1),
+                    r.flywheelEnergy.toFixed(1),
+                    r.projectileEnergy.toFixed(1),
+                    r.energyLostPerShot.toFixed(1),
+                    r.wheelMOI.toFixed(4),
+                    r.fwMOI.toFixed(4),
+                    r.customMOIEff.toFixed(4),
+                    r.totalMOI.toFixed(4)
+                ]);
+
+                const csvContent = "data:text/csv;charset=utf-8," 
+                    + headers.join(',') + "\n" 
+                    + rows.map(e => e.join(',')).join("\n");
+                
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", "batch_results.csv");
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col items-center py-8 px-4">
+                    {/* Header */}
+                    <div className="w-full max-w-6xl bg-white rounded-lg shadow-md mb-6 p-4 flex items-center justify-between border-l-4" style={{borderLeftColor: '#005ead'}}>
+                        <div className="flex items-center gap-3">
+                            <h1 className="text-xl font-medium text-gray-800">Shooting Mechanism Calculator</h1>
+                        </div>
+                        <div className="flex gap-2">
+                            <button onClick={() => document.getElementById('csvInfo').showModal()} className="text-gray-500 hover:text-gray-700" title="CSV Instructions">
+                                <Info size={24} />
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* CSV Guidelines Modal */}
+                    <dialog id="csvInfo" className="p-6 rounded-lg shadow-xl border-0 max-w-2xl backdrop:bg-gray-500/50">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-lg font-bold text-gray-800">CSV Upload Guidelines</h3>
+                            <button onClick={() => document.getElementById('csvInfo').close()} className="text-gray-500 hover:text-gray-700">&times;</button>
+                        </div>
+                        <div className="text-sm text-gray-600 space-y-2">
+                            <p>Upload a CSV file to automatically calculate results for all motors using your configuration.</p>
+                            <p><strong>Required Header Row:</strong> Ensure the first row contains the exact field names below.</p>
+                            <ul className="list-disc pl-5 space-y-1">
+                                <li><code>numMotors</code>, <code>gearboxEfficiency</code>, <code>shotEfficiency</code>, <code>shooterStyle</code> (1=Hood, 2=Dual)</li>
+                                <li><code>wheelMass</code>, <code>wheelDiameter</code>, <code>projectileMass</code>, <code>projectileDiameter</code></li>
+                                <li><code>wheelTargetSpeed</code>, <code>wheelSpeedVariation</code></li>
+                                <li><code>stages</code> (Format: <code>output:input|output:input</code> e.g., <code>12:60|16:48</code>)</li>
+                            </ul>
+                            <div className="mt-4 p-3 bg-blue-50 rounded border border-blue-100">
+                                <strong>Tip:</strong> Use the "Download Template" button to get a correctly formatted file.
+                            </div>
+                        </div>
+                    </dialog>
+
+                    <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        
+                        {/* Inputs Column */}
+                        <div className="lg:col-span-2 space-y-6">
+                            
+                            {/* CSV Upload Card */}
+                            <div className="mat-card p-6 bg-blue-50 border-l-4 border-blue-500">
+                                <h2 className="text-lg font-medium mb-3 text-blue-800 flex items-center gap-2">
+                                    <Upload size={20} /> Batch Calculation
+                                </h2>
+                                <p className="text-sm text-gray-600 mb-4">Upload a CSV file containing input data (except motor) to generate a comparison table for all motors.</p>
+                                <div className="flex gap-3">
+                                    <input 
+                                        type="file" 
+                                        ref={fileInputRef}
+                                        accept=".csv" 
+                                        onChange={handleFileUpload} 
+                                        className="hidden" 
+                                    />
+                                    <button 
+                                        onClick={() => fileInputRef.current.click()}
+                                        className="px-4 py-2 bg-white border border-blue-300 text-blue-700 rounded hover:bg-blue-50 transition flex items-center gap-2 text-sm font-medium"
+                                    >
+                                        <Upload size={16} /> Upload CSV
+                                    </button>
+                                    <button 
+                                        onClick={downloadTemplate}
+                                        className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded hover:bg-gray-50 transition flex items-center gap-2 text-sm font-medium"
+                                    >
+                                        <Download size={16} /> Download Template
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="mat-card p-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    
+                                    {/* Shooter Style */}
+                                    <div className="md:col-span-2">
+                                        <label className="block text-xs text-gray-500 mb-2">Shooter style *</label>
+                                        <div className="flex gap-6">
+                                            <label className="flex items-center gap-2 cursor-pointer">
+                                                <input type="radio" name="shooterStyle" checked={inputs.shooterStyle === '1'} onChange={() => handleInputChange('shooterStyle', '1')} className="accent-blue-700" />
+                                                <span>Hood</span>
+                                            </label>
+                                            <label className="flex items-center gap-2 cursor-pointer">
+                                                <input type="radio" name="shooterStyle" checked={inputs.shooterStyle === '2'} onChange={() => handleInputChange('shooterStyle', '2')} className="accent-blue-700" />
+                                                <span>Dual wheel</span>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    {/* Motor Selection */}
+                                    <div className="input-group">
+                                        <label>Motor</label>
+                                        <select className="input-field bg-white" value={motorId} onChange={(e) => setMotorId(e.target.value)}>
+                                            {MOTORS.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                                        </select>
+                                    </div>
+
+                                    <div className="input-group">
+                                        <label>Voltage</label>
+                                        <select className="input-field bg-white" value={voltage} onChange={(e) => setVoltage(Number(e.target.value))}>
+                                            <option value={12}>12V (default)</option>
+                                        </select>
+                                    </div>
+
+                                    <div className="input-group">
+                                        <label># of Motors</label>
+                                        <input type="number" className="input-field" value={inputs.numMotors} onChange={(e) => handleInputChange('numMotors', Math.max(1, Number(e.target.value)))} />
+                                    </div>
+
+                                    <div className="input-group">
+                                        <label>Gearbox Efficiency (%)</label>
+                                        <input type="number" className="input-field" value={inputs.gearboxEfficiency} onChange={(e) => handleInputChange('gearboxEfficiency', Number(e.target.value))} />
+                                    </div>
+
+                                    <div className="input-group">
+                                        <label>Shot Efficiency (%)</label>
+                                        <input type="number" className="input-field" value={inputs.shotEfficiency} onChange={(e) => handleInputChange('shotEfficiency', Number(e.target.value))} />
+                                    </div>
+
+                                    <div className="input-group">
+                                        <label>Wheel Mass (lbs)</label>
+                                        <input type="number" className="input-field" value={inputs.wheelMass} onChange={(e) => handleInputChange('wheelMass', Number(e.target.value))} />
+                                    </div>
+
+                                    <div className="input-group">
+                                        <label>Wheel Diameter (inches)</label>
+                                        <input type="number" className="input-field" value={inputs.wheelDiameter} onChange={(e) => handleInputChange('wheelDiameter', Number(e.target.value))} />
+                                    </div>
+
+                                    <div className="input-group">
+                                        <label>Projectile Mass (lbs)</label>
+                                        <input type="number" className="input-field" value={inputs.projectileMass} onChange={(e) => handleInputChange('projectileMass', Number(e.target.value))} />
+                                    </div>
+
+                                    <div className="input-group">
+                                        <label>Projectile Diameter (inches)</label>
+                                        <input type="number" className="input-field" value={inputs.projectileDiameter} onChange={(e) => handleInputChange('projectileDiameter', Number(e.target.value))} />
+                                    </div>
+
+                                    <div className="input-group">
+                                        <label>Wheel Target Speed (RPM)</label>
+                                        <input type="number" className="input-field" value={inputs.wheelTargetSpeed} onChange={(e) => handleInputChange('wheelTargetSpeed', Number(e.target.value))} />
+                                    </div>
+
+                                    <div className="input-group">
+                                        <label>Wheel Speed Variation (%)</label>
+                                        <input type="number" className="input-field" value={inputs.wheelSpeedVariation} onChange={(e) => handleInputChange('wheelSpeedVariation', Number(e.target.value))} />
+                                    </div>
+
+                                </div>
+                            </div>
+
+                            {/* Advanced Options (Accordion) */}
+                            <div className="mat-card">
+                                <details className="group">
+                                    <summary className="flex justify-between items-center font-medium cursor-pointer list-none p-4 hover:bg-gray-50 transition-colors">
+                                        <span>Flywheel</span>
+                                        <span className="transition group-open:rotate-180">
+                                            <ChevronDown size={20} />
+                                        </span>
+                                    </summary>
+                                    <div className="text-gray-500 text-sm px-4 pb-4 group-open:animate-fadeIn">
+                                        <p className="mb-4 italic">Option to increase MOI</p>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div className="input-group">
+                                                <label>Flywheel Mass (lbs)</label>
+                                                <input type="number" className="input-field" value={inputs.flywheelMass} onChange={(e) => handleInputChange('flywheelMass', Number(e.target.value))} />
+                                            </div>
+                                            <div className="input-group">
+                                                <label>Flywheel Mass Diameter (inches)</label>
+                                                <input type="number" className="input-field" value={inputs.flywheelMassDiameter} onChange={(e) => handleInputChange('flywheelMassDiameter', Number(e.target.value))} />
+                                            </div>
+                                            <div className="input-group">
+                                                <label>Flywheel Ratio to Shooter Wheel</label>
+                                                <input type="number" className="input-field" value={inputs.flywheelRatio} onChange={(e) => handleInputChange('flywheelRatio', Number(e.target.value))} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </details>
+                                <div className="border-t"></div>
+                                <details className="group">
+                                    <summary className="flex justify-between items-center font-medium cursor-pointer list-none p-4 hover:bg-gray-50 transition-colors">
+                                        <span>Custom MOI</span>
+                                        <span className="transition group-open:rotate-180">
+                                            <ChevronDown size={20} />
+                                        </span>
+                                    </summary>
+                                    <div className="text-gray-500 text-sm px-4 pb-4 group-open:animate-fadeIn">
+                                        <p className="mb-4 italic">Option to increase MOI</p>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div className="input-group">
+                                                <label>Custom MOI (lb-in²)</label>
+                                                <input type="number" className="input-field" value={inputs.customMOI} onChange={(e) => handleInputChange('customMOI', Number(e.target.value))} />
+                                            </div>
+                                            <div className="input-group">
+                                                <label>Custom MOI Ratio to Shooter Wheel</label>
+                                                <input type="number" className="input-field" value={inputs.customMOIRatio} onChange={(e) => handleInputChange('customMOIRatio', Number(e.target.value))} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </details>
+                            </div>
+
+                            {/* Gearbox Stages */}
+                            <div className="bg-gray-100 p-4 rounded-lg">
+                                <h2 className="text-lg font-medium mb-4">Gearbox Stages</h2>
+                                {inputs.stages.map((stage, idx) => (
+                                    <div key={idx} className="bg-white p-4 rounded shadow-sm mb-3 grid grid-cols-12 gap-3 items-end">
+                                        <div className="col-span-12 text-sm font-bold text-gray-400">Stage {idx + 1}</div>
+                                        <div className="col-span-5">
+                                            <div className="input-group">
+                                                <label>Output Gear (Driven)</label>
+                                                <input type="number" className="input-field" value={stage.outputGear} onChange={(e) => updateStage(idx, 'outputGear', e.target.value)} />
+                                            </div>
+                                        </div>
+                                        <div className="col-span-5">
+                                            <div className="input-group">
+                                                <label>Input Gear (Driving)</label>
+                                                <input type="number" className="input-field" value={stage.inputGear} onChange={(e) => updateStage(idx, 'inputGear', e.target.value)} />
+                                            </div>
+                                        </div>
+                                        <div className="col-span-2 flex justify-end">
+                                            <button 
+                                                className={`p-2 rounded transition-colors ${inputs.stages.length === 1 ? 'text-gray-300 cursor-not-allowed' : 'text-red-500 hover:bg-red-50'}`}
+                                                onClick={() => removeStage(idx)}
+                                                disabled={inputs.stages.length === 1}
+                                            >
+                                                <Trash2 size={20} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                                <button onClick={addStage} className="mt-2 px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded text-sm font-medium transition-colors flex items-center gap-2">
+                                    <Plus size={16} /> Add stage
+                                </button>
+                            </div>
+
+                            {/* CSV Results Table */}
+                            {csvResults && (
+                                <div className="mat-card p-0 overflow-hidden mt-6 border-2 border-blue-500">
+                                    <div className="p-4 bg-blue-500 text-white font-medium flex justify-between items-center">
+                                        <span>Batch Results from CSV</span>
+                                        <div className="flex gap-2">
+                                            <button onClick={downloadResults} className="bg-white text-blue-600 hover:bg-blue-50 px-3 py-1 rounded text-sm font-medium flex items-center gap-1">
+                                                <Download size={14} /> Download CSV
+                                            </button>
+                                            <button onClick={() => setCsvResults(null)} className="text-white/80 hover:text-white text-sm">&times; Clear</button>
+                                        </div>
+                                    </div>
+                                    <div className="overflow-x-auto max-h-[500px]">
+                                        <table className="w-full text-sm text-left whitespace-nowrap">
+                                            <thead className="bg-gray-50 text-gray-500 border-b sticky top-0 z-10">
+                                                <tr>
+                                                    <th className="px-4 py-3 sticky left-0 bg-gray-50 z-20">Motor</th>
+                                                    <th className="px-4 py-3">Gear Ratio</th>
+                                                    <th className="px-4 py-3 text-right bg-gray-100">Proj Speed</th>
+                                                    <th className="px-4 py-3 text-right bg-gray-100">Shot Rate</th>
+                                                    <th className="px-4 py-3 text-right bg-gray-100">Peak Current</th>
+                                                    <th className="px-4 py-3 text-right">Rotation RPM</th>
+                                                    <th className="px-4 py-3 text-right">Max RPM</th>
+                                                    <th className="px-4 py-3 text-right">Overhead</th>
+                                                    <th className="px-4 py-3 text-right">Surf Speed</th>
+                                                    <th className="px-4 py-3 text-right">Transfer</th>
+                                                    <th className="px-4 py-3 text-right">Post-Shot RPM</th>
+                                                    <th className="px-4 py-3 text-right">Spin Up</th>
+                                                    <th className="px-4 py-3 text-right">Recovery</th>
+                                                    <th className="px-4 py-3 text-right">Sys Energy</th>
+                                                    <th className="px-4 py-3 text-right">Proj Energy</th>
+                                                    <th className="px-4 py-3 text-right">Energy Loss</th>
+                                                    <th className="px-4 py-3 text-right">Total MOI</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y">
+                                                {csvResults.map((res, i) => (
+                                                    <tr key={i} className="hover:bg-gray-50">
+                                                        <td className="px-4 py-2 font-medium sticky left-0 bg-white hover:bg-gray-50 z-10 border-r">{res.motorName}</td>
+                                                        <td className="px-4 py-2">{res.gearRatio.toFixed(2)}:1</td>
+                                                        <td className="px-4 py-2 text-right font-medium bg-blue-50">{res.projectileSpeed.toFixed(2)} ft/s</td>
+                                                        <td className="px-4 py-2 text-right font-medium bg-blue-50">{res.shotRate.toFixed(1)} Hz</td>
+                                                        <td className="px-4 py-2 text-right font-medium bg-blue-50">{res.peakCurrentPerMotor.toFixed(1)} A</td>
+                                                        <td className="px-4 py-2 text-right">{res.rotationalSpeed.toFixed(0)}</td>
+                                                        <td className="px-4 py-2 text-right">{res.maxRotationalSpeed.toFixed(0)}</td>
+                                                        <td className="px-4 py-2 text-right">{res.speedOverhead.toFixed(1)}%</td>
+                                                        <td className="px-4 py-2 text-right">{res.surfaceSpeed.toFixed(1)} ft/s</td>
+                                                        <td className="px-4 py-2 text-right">{(res.speedTransfer*100).toFixed(1)}%</td>
+                                                        <td className="px-4 py-2 text-right">{res.speedAfterShot.toFixed(0)}</td>
+                                                        <td className="px-4 py-2 text-right">{res.spinUpTime.toFixed(3)} s</td>
+                                                        <td className="px-4 py-2 text-right">{res.recoveryTime.toFixed(1)} ms</td>
+                                                        <td className="px-4 py-2 text-right">{res.flywheelEnergy.toFixed(1)} J</td>
+                                                        <td className="px-4 py-2 text-right">{res.projectileEnergy.toFixed(1)} J</td>
+                                                        <td className="px-4 py-2 text-right">{res.energyLostPerShot.toFixed(1)}%</td>
+                                                        <td className="px-4 py-2 text-right">{res.totalMOI.toFixed(4)}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
+
+                        </div>
+
+                        {/* Results Column */}
+                        <div className="lg:col-span-1">
+                            <div className="mat-card sticky top-4">
+                                <div className="p-4 border-b flex items-center gap-2">
+                                    <h2 className="text-lg font-medium text-orange-500">Results</h2>
+                                </div>
+                                <div className="p-4 space-y-4">
+                                    
+                                    <ResultRow label="Overall Gear Ratio" value={`${results.gearRatio.toFixed(2)} : 1`} />
+                                    <ResultRow label="Projectile Speed" value={results.projectileSpeed.toFixed(2)} unit="ft/s" />
+                                    <ResultRow label="Max Shot Rate" value={results.shotRate.toFixed(2)} unit="Hz" />
+                                    <ResultRow label="Peak Current per Motor" value={results.peakCurrentPerMotor.toFixed(1)} unit="amps" />
+
+                                    {/* Expandable Result Sections */}
+                                    <div className="mt-6 space-y-2">
+                                        <ExpandableResult title="Speed Results">
+                                            <ResultRow label="Rotational Speed" value={results.rotationalSpeed.toFixed(0)} unit="RPM" small />
+                                            <ResultRow label="Max Rotational Speed" value={results.maxRotationalSpeed.toFixed(0)} unit="RPM" small />
+                                            <ResultRow label="Speed Overhead" value={results.speedOverhead.toFixed(1)} unit="%" small />
+                                            <ResultRow label="Surface Speed" value={results.surfaceSpeed.toFixed(1)} unit="ft/s" small />
+                                            <ResultRow label="Speed Transfer" value={(results.speedTransfer*100).toFixed(1)} unit="%" small />
+                                            <ResultRow label="Projectile Speed" value={results.projectileSpeed.toFixed(1)} unit="ft/s" small />
+                                            <ResultRow label="Speed After Shot" value={results.speedAfterShot.toFixed(0)} unit="RPM" small />
+                                        </ExpandableResult>
+                                        
+                                        <ExpandableResult title="Time Results">
+                                            <ResultRow label="Spin Up Time" value={results.spinUpTime.toFixed(3)} unit="seconds" small />
+                                            <ResultRow label="Recovery Time" value={results.recoveryTime.toFixed(1)} unit="milliseconds" small />
+                                            <ResultRow label="Max Shot Rate" value={results.shotRate.toFixed(1)} unit="Hz" small />
+                                        </ExpandableResult>
+
+                                        <ExpandableResult title="Energy Results">
+                                            <ResultRow label="System Energy" value={results.flywheelEnergy.toFixed(1)} unit="Joules" small />
+                                            <ResultRow label="Projectile Energy" value={results.projectileEnergy.toFixed(1)} unit="Joules" small />
+                                            <ResultRow label="Energy Lost Per Shot" value={results.energyLostPerShot.toFixed(1)} unit="%" small />
+                                        </ExpandableResult>
+
+                                        <ExpandableResult title="Moment of Inertia Results">
+                                            <ResultRow label="Wheel MOI" value={results.wheelMOI.toFixed(4)} unit="lb-in²" small />
+                                            <ResultRow label="Flywheel MOI" value={results.fwMOI.toFixed(4)} unit="lb-in²" small />
+                                            <ResultRow label="Custom MOI" value={results.customMOIEff.toFixed(4)} unit="lb-in²" small />
+                                            <ResultRow label="Total MOI" value={results.totalMOI.toFixed(4)} unit="lb-in²" small />
+                                        </ExpandableResult>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div className="mat-card mt-6">
+                                <div className="p-4 border-b">
+                                    <h3 className="text-md font-medium">Motor Data Reference</h3>
+                                </div>
+                                <div className="p-0 overflow-x-auto">
+                                    <table className="w-full text-sm text-left">
+                                        <thead className="bg-gray-50 text-gray-500">
+                                            <tr>
+                                                <th className="px-4 py-2">Name</th>
+                                                <th className="px-4 py-2">RPM</th>
+                                                <th className="px-4 py-2">Torque</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y">
+                                            {MOTORS.map(m => (
+                                                <tr key={m.id}>
+                                                    <td className="px-4 py-2 font-medium">{m.name}</td>
+                                                    <td className="px-4 py-2">{m.freeSpeed}</td>
+                                                    <td className="px-4 py-2">{m.stallTorque}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            );
+        };
+
+        const ResultRow = ({ label, value, unit, small }) => (
+            <div className={`grid grid-cols-12 gap-2 ${small ? 'text-sm' : 'text-base'} items-baseline`}>
+                <div className="col-span-7 text-gray-600">{label}</div>
+                <div className="col-span-3 text-right font-medium">{value}</div>
+                <div className="col-span-2 text-gray-400 text-xs">{unit}</div>
+            </div>
+        );
+
+        const ExpandableResult = ({ title, children }) => (
+            <details className="group border border-gray-200 rounded overflow-hidden">
+                <summary className="flex justify-between items-center font-medium cursor-pointer bg-gray-50 p-3 hover:bg-gray-100 transition-colors text-sm">
+                    <span>{title}</span>
+                    <span className="transition group-open:rotate-180 text-gray-400">
+                        <ChevronDown size={16} />
+                    </span>
+                </summary>
+                <div className="p-3 bg-white space-y-2">
+                    {children}
+                </div>
+            </details>
+        );
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
